@@ -1,3 +1,3 @@
-from agents.random_agent import RandomAgent
+from agents.random_agent import QLearningAgent, RandomAgent
 
-__all__ = ["RandomAgent"]
+__all__ = ["RandomAgent", "QLearningAgent"]
