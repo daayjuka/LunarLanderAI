@@ -1,7 +1,7 @@
 # egitilmis model dosyalar
 model/*
 model
-
+results/*
 
 
 # Byte-compiled / optimized / DLL files
