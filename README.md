@@ -49,7 +49,7 @@ We model the task as a Markov Decision Process $(\mathcal{S}, \mathcal{A}, P, R,
 
 | Component | Description |
 |---|---|
-| **States** $\mathcal{S}$ | $s = (x, y, v_x, v_y, \theta, \omega, c_L, c_R) \in \mathbb{R}^6 \times \{0,1\}^2$: position, linear velocity, angle and angular velocity of the lander, and one flag per leg that is 1 if the leg touches the ground. Continuous, 8-dimensional. |
+| **States** $\mathcal{S}$ | $s = (x, y, v_x, v_y, \theta, \omega, c_L, c_R) \in \mathbb{R}^6 \times \lbrace 0,1 \rbrace^2$: position, linear velocity, angle and angular velocity of the lander, and one flag per leg that is 1 if the leg touches the ground. Continuous, 8-dimensional. |
 | **Actions** $\mathcal{A}$ | 4 discrete actions: 0 = do nothing, 1 = fire left orientation engine, 2 = fire main engine, 3 = fire right orientation engine. |
 | **Transitions** $P(s' \mid s,a)$ | Given by the Box2D physics engine and **unknown to the agent**. The physics are deterministic; randomness comes from the random initial push, the random terrain and small random dispersion of the engine particles. |
 | **Reward** $R(s,a,s')$ | Dense shaping reward plus fuel costs and a terminal bonus or penalty (see below). |
@@ -145,7 +145,7 @@ y = r + \gamma\,(1-d)\max_{a'} Q_{\theta^-}(s',a'), \qquad \mathcal{L}(\theta) =
 Two standard ingredients from Mnih et al. (2015) make this stable:
 
 - **Experience replay.** Transitions are stored in a buffer of the last 100,000 steps. Every 4 environment steps we sample a random mini-batch of 64 transitions and take one gradient step. Random sampling breaks the strong correlation between consecutive steps, and each transition is reused many times.
-- **Target network.** The target $y$ is computed with a separate copy $\theta^-$ of the network, so the target does not move with every gradient step. It is updated softly after every learning step: $\theta^- \leftarrow (1-\tau)\,\theta^- + \tau\,\theta$, with $\tau = 10^{-3}$.
+- **Target network.** The target $y$ is computed with a separate copy $\theta^-$ of the network, so the target does not move with every gradient step. It is updated softly after every learning step: $\theta^- \leftarrow (1-\tau)\theta^- + \tau\theta$, with $\tau = 10^{-3}$.
 
 We use the Huber (smooth L1) loss and clip gradient norms to 10, which limits the effect of very large TD errors. Large TD errors occur at crashes, where the reward is −100. The optimiser is Adam with learning rate $5\cdot10^{-4}$.
 
@@ -449,7 +449,7 @@ The video files are also in [`videos/`](videos/).
 The project uses Python 3.13 and is managed with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone <this repository>
+git clone https://github.com/daayjuka/LunarLanderAI.git
 cd LunarLanderAI
 uv sync
 ```
