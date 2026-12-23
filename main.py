@@ -21,6 +21,8 @@ def parse_args():
                    help="Bölüm sayısı (varsayılan: train=1000, eval=10)")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--render", action="store_true", help="Pencerede göster")
+    p.add_argument("--custom-reward", action="store_true", help="Enable custom reward penalties")
+    p.add_argument("--checkpoints", action="store_true", help="Save early, middle and final checkpoints")
     return p.parse_args()
 
 
@@ -50,7 +52,9 @@ def main():
         if args.mode == "train":
             assert isinstance(agent, (QLearningAgent, DQNAgent))
             result = train(env, agent, episodes=args.episodes,
-                           seed=args.seed, save_path=model_path)
+               seed=args.seed, save_path=model_path,
+               use_custom_reward=args.custom_reward,
+               save_checkpoints=args.checkpoints)
             best_avg, best_ep = result["best_avg"], result["best_ep"]
             if best_ep is None:
                 print(f"\nModel kaydedildi: {args.model} (eğitim 100 bölümden kısa, son hali)")

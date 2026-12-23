@@ -1,23 +1,42 @@
-import numpy as np
 
-def train(env, agent, episodes=10000, seed=None, log_every=100, save_path=None, window=100):
+import os
+import numpy as np
+from reward import custom_reward
+
+def train(env, agent, episodes=10000, seed=None,log_every=100, save_path=None, window=100, use_custom_reward=False, save_checkpoints=False):
     """Ajanı eğitir. save_path verilirse son `window` bölümün ortalaması
     rekor kırdıkça model oraya kaydedilir (en iyi model saklanır)."""
     rewards, epsilons = [], []
     best_avg, best_ep = -np.inf, None
+    checkpoints = {
+    max(1, int(episodes * 0.1)): "early",
+    max(1, int(episodes * 0.5)): "middle",
+    episodes: "final"
+    }
     for ep in range(episodes):
         obs, _ = env.reset(seed=None if seed is None else seed + ep)
         total, done = 0.0, False
         while not done:
             action = agent.act(obs)
             next_obs, reward, terminated, truncated, _ = env.step(action)
-            agent.update(obs, action, reward, next_obs, terminated)
+            learning_reward = reward
+            if use_custom_reward:
+                learning_reward = custom_reward(reward, next_obs)
+            agent.update(obs, action, learning_reward, next_obs, terminated)
             obs, total = next_obs, total + reward
             done = terminated or truncated
         epsilons.append(agent.epsilon)  # bu bölümde kullanılan ε
         agent.decay_epsilon()
         rewards.append(total)
+        if save_checkpoints and save_path is not None:
+            if (ep + 1) in checkpoints:
+                stage = checkpoints[ep + 1]
+                base, ext = os.path.splitext(save_path)
+                checkpoint_path = f"{base}_{stage}{ext}"
+                agent.save(checkpoint_path)
 
+                print(f"Checkpoint saved: {checkpoint_path}")
+                
         if save_path is not None and len(rewards) >= window:
             avg = np.mean(rewards[-window:])
             if avg > best_avg:

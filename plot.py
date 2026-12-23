@@ -180,6 +180,45 @@ def plot_final_returns(runs, labels, path):
     fig.savefig(path, dpi=150, bbox_inches="tight", pad_inches=0.2)
     plt.close(fig)
 
+def plot_success_rate(runs, labels, path):
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+
+    for i, r in enumerate(runs):
+        rates = np.array([
+            np.mean(s["eval_rewards"] >= SOLVED) * 100
+            for s in r["seeds"]
+        ])
+
+        mean = rates.mean()
+        std = rates.std()
+
+        ax.bar(
+            i, mean,
+            yerr=std,
+            color=r["color"],
+            capsize=5,
+            width=0.6
+        )
+
+        ax.text(
+            i, mean + std + 2,
+            f"{mean:.1f}%",
+            ha="center",
+            fontweight="bold"
+        )
+
+    ax.set_xticks(
+        range(len(runs)),
+        [labels[r["name"]] for r in runs]
+    )
+    ax.set_ylabel("Success Rate (%)")
+    ax.set_ylim(0, 110)
+    ax.set_title("Success Rate (Return ≥ 200)")
+    ax.grid(axis="x", visible=False)
+
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
 
 def plot_epsilon(runs, labels, path):
     learners = [r for r in runs if r["learns"]]
@@ -197,7 +236,6 @@ def plot_epsilon(runs, labels, path):
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches="tight", pad_inches=0.2)
     plt.close(fig)
-
 
 def episodes_to_converge(rewards, w):
     ma = moving_average(rewards, w)
@@ -249,6 +287,7 @@ def main():
     plot_learning_curves(runs, labels, args.window, out("learning_curves.png"), args.log_x)
     plot_final_returns(runs, labels, out("final_returns.png"))
     plot_epsilon(runs, labels, out("epsilon_schedule.png"))
+    plot_success_rate(runs, labels, out("success_rate.png"))
     write_summary(runs, labels, args.window, os.path.join(args.results_dir, pre + "summary.md"))
     print(f"\nGrafikler kaydedildi: {args.plots_dir}")
 

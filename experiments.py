@@ -35,6 +35,8 @@ def parse_args():
     p.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
                    help="Ajan hiperparametrelerini değiştir, ör. epsilon_decay=0.99 lr=1e-3")
     p.add_argument("--results-dir", default=os.path.join(ROOT, "results"))
+    p.add_argument("--custom-reward", action="store_true",
+               help="Use custom reward function during training")
     return p.parse_args()
 
 
@@ -65,7 +67,7 @@ def run_seed(args, overrides, run_dir, seed):
         result = {}
         if isinstance(agent, (QLearningAgent, DQNAgent)):
             model_path = os.path.join(run_dir, f"seed{seed}_model{MODEL_EXT[args.agent]}")
-            hist = train(env, agent, episodes=args.episodes, seed=seed, save_path=model_path)
+            hist = train(env,agent,episodes=args.episodes,seed=seed,save_path=model_path,use_custom_reward=args.custom_reward)
             result.update(train_rewards=hist["rewards"], epsilons=hist["epsilons"],
                           best_ep=-1 if hist["best_ep"] is None else hist["best_ep"])
             agent.load(model_path)  # en iyi model değerlendirilir
@@ -87,8 +89,14 @@ def main():
     run_dir = os.path.join(args.results_dir, args.name)
     os.makedirs(run_dir, exist_ok=True)
     with open(os.path.join(run_dir, "config.json"), "w", encoding="utf-8") as f:
-        json.dump({"agent": args.agent, "seeds": args.seeds, "episodes": args.episodes,
-                   "eval_episodes": args.eval_episodes, "overrides": overrides}, f, indent=2)
+        json.dump({
+            "agent": args.agent,
+            "seeds": args.seeds,
+            "episodes": args.episodes,
+            "eval_episodes": args.eval_episodes,
+            "overrides": overrides,
+            "custom_reward": args.custom_reward
+        }, f, indent=2)
     for seed in args.seeds:
         print(f"\n=== {args.name}: seed {seed} ===")
         run_seed(args, overrides, run_dir, seed)
