@@ -117,7 +117,7 @@ The ranges cover the region where the lander spends almost all of its time. Valu
 **Update rule.** After every transition $(s, a, r, s')$ we apply the Q-learning update:
 
 ```math
-Q(\phi(s),a) \leftarrow Q(\phi(s),a) + \alpha_t \Big[\, \underbrace{r + \gamma\,(1-d)\max_{a'} Q(\phi(s'),a')}_{\text{sample}} \;-\; Q(\phi(s),a) \Big].
+\text{sample} = r + \gamma\,(1-d)\max_{a'} Q(\phi(s'),a'), \qquad Q(\phi(s),a) \leftarrow Q(\phi(s),a) + \alpha_t \big[\,\text{sample} - Q(\phi(s),a)\,\big].
 ```
 
 Here $d = 1$ if the episode terminated and $0$ otherwise. Q-learning is **off-policy**: the target uses the greedy $\max_{a'}$ regardless of which action the exploring agent takes next, so it learns the greedy policy while following an ε-greedy one.
