@@ -430,21 +430,19 @@ https://github.com/user-attachments/assets/5fdf3060-3e29-4d8c-9f6d-3672c12cb875
 
 **Failure and fix.** Both clips use the same start state.
 
-https://github.com/user-attachments/assets/b1b7a25e-96f8-4267-9ba2-fe6f50e5516b
-
-
-https://github.com/user-attachments/assets/1f938d72-9018-47ba-a4b6-c20bf91f2b00
-
 | Clip | Agent | Return | What happens |
 |---|---|---|---|
 | Failure | Trained DQN | 161 | It lands on the pad but keeps firing its engines until the time limit, so it never earns the landing bonus. |
 | Fixed | DQN + ground-engine penalty | 268 | Same start: it lands and switches off. |
 
-<!-- Drag failure.mp4 from videos/ here in the GitHub web editor -->
 **Failure:**
 
-<!-- Drag fixed.mp4 from videos/ here in the GitHub web editor -->
+https://github.com/user-attachments/assets/b1b7a25e-96f8-4267-9ba2-fe6f50e5516b
+
 **Fixed:**
+
+https://github.com/user-attachments/assets/1f938d72-9018-47ba-a4b6-c20bf91f2b00
+
 
 The video files are also in [`videos/`](videos/).
 
