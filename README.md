@@ -416,16 +416,24 @@ All clips show `LunarLander-v3` with the original reward.
 | Middle | 500 episodes | 95 | It lands, but at the edge of the pad and tilted. |
 | Final | 1,000 episodes | 273 | A fast, centred, upright landing between the flags. |
 
-<!-- Drag early.mp4 from videos/ here in the GitHub web editor -->
 **Early (100 episodes):**
 
-<!-- Drag middle.mp4 from videos/ here in the GitHub web editor -->
+https://github.com/user-attachments/assets/b5c0a263-e928-4341-aaca-34a00a3feef7
+
 **Middle (500 episodes):**
 
-<!-- Drag final.mp4 from videos/ here in the GitHub web editor -->
+https://github.com/user-attachments/assets/e138d8a7-4177-4557-b56b-bc7e02ae2a7c
+
 **Final (1,000 episodes):**
 
+https://github.com/user-attachments/assets/5fdf3060-3e29-4d8c-9f6d-3672c12cb875
+
 **Failure and fix.** Both clips use the same start state.
+
+https://github.com/user-attachments/assets/b1b7a25e-96f8-4267-9ba2-fe6f50e5516b
+
+
+https://github.com/user-attachments/assets/1f938d72-9018-47ba-a4b6-c20bf91f2b00
 
 | Clip | Agent | Return | What happens |
 |---|---|---|---|
