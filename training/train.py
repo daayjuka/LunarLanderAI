@@ -1,9 +1,10 @@
 
 import os
 import numpy as np
-from reward import custom_reward
+from training.reward import custom_reward, ground_engine_penalty
 
-def train(env, agent, episodes=10000, seed=None,log_every=100, save_path=None, window=100, use_custom_reward=False, save_checkpoints=False):
+def train(env, agent, episodes=10000, seed=None,log_every=100, save_path=None, window=100, use_custom_reward=False, save_checkpoints=False,
+          use_ground_penalty=False):
     """Ajanı eğitir. save_path verilirse son `window` bölümün ortalaması
     rekor kırdıkça model oraya kaydedilir (en iyi model saklanır)."""
     rewards, epsilons = [], []
@@ -22,6 +23,8 @@ def train(env, agent, episodes=10000, seed=None,log_every=100, save_path=None, w
             learning_reward = reward
             if use_custom_reward:
                 learning_reward = custom_reward(reward, next_obs)
+            if use_ground_penalty:
+                learning_reward = ground_engine_penalty(learning_reward, obs, action)
             agent.update(obs, action, learning_reward, next_obs, terminated)
             obs, total = next_obs, total + reward
             done = terminated or truncated

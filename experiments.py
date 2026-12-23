@@ -17,8 +17,7 @@ import gymnasium as gym
 import numpy as np
 
 from agents import DQNAgent, QLearningAgent, RandomAgent
-from evaluate import evaluate
-from train import train
+from training import evaluate, train
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MODEL_EXT = {"qlearning": ".npy", "dqn": ".pt"}
@@ -37,6 +36,8 @@ def parse_args():
     p.add_argument("--results-dir", default=os.path.join(ROOT, "results"))
     p.add_argument("--custom-reward", action="store_true",
                help="Use custom reward function during training")
+    p.add_argument("--ground-penalty", action="store_true",
+                   help="Penalise firing engines while both legs are on the ground (training only)")
     return p.parse_args()
 
 
@@ -67,7 +68,8 @@ def run_seed(args, overrides, run_dir, seed):
         result = {}
         if isinstance(agent, (QLearningAgent, DQNAgent)):
             model_path = os.path.join(run_dir, f"seed{seed}_model{MODEL_EXT[args.agent]}")
-            hist = train(env,agent,episodes=args.episodes,seed=seed,save_path=model_path,use_custom_reward=args.custom_reward)
+            hist = train(env,agent,episodes=args.episodes,seed=seed,save_path=model_path,use_custom_reward=args.custom_reward,
+                         use_ground_penalty=args.ground_penalty)
             result.update(train_rewards=hist["rewards"], epsilons=hist["epsilons"],
                           best_ep=-1 if hist["best_ep"] is None else hist["best_ep"])
             agent.load(model_path)  # en iyi model değerlendirilir
@@ -95,7 +97,8 @@ def main():
             "episodes": args.episodes,
             "eval_episodes": args.eval_episodes,
             "overrides": overrides,
-            "custom_reward": args.custom_reward
+            "custom_reward": args.custom_reward,
+            "ground_penalty": args.ground_penalty
         }, f, indent=2)
     for seed in args.seeds:
         print(f"\n=== {args.name}: seed {seed} ===")

@@ -4,8 +4,7 @@ import os
 import gymnasium as gym
 
 from agents import DQNAgent, QLearningAgent, RandomAgent
-from evaluate import evaluate
-from train import train
+from training import evaluate, train
 
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model")
 DEFAULT_MODELS = {"qlearning": "qlearning.npy", "dqn": "dqn.pt"}
@@ -22,6 +21,8 @@ def parse_args():
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--render", action="store_true", help="Pencerede göster")
     p.add_argument("--custom-reward", action="store_true", help="Enable custom reward penalties")
+    p.add_argument("--ground-penalty", action="store_true",
+                   help="Penalise firing engines while both legs are on the ground")
     p.add_argument("--checkpoints", action="store_true", help="Save early, middle and final checkpoints")
     return p.parse_args()
 
@@ -54,7 +55,8 @@ def main():
             result = train(env, agent, episodes=args.episodes,
                seed=args.seed, save_path=model_path,
                use_custom_reward=args.custom_reward,
-               save_checkpoints=args.checkpoints)
+               save_checkpoints=args.checkpoints,
+               use_ground_penalty=args.ground_penalty)
             best_avg, best_ep = result["best_avg"], result["best_ep"]
             if best_ep is None:
                 print(f"\nModel kaydedildi: {args.model} (eğitim 100 bölümden kısa, son hali)")

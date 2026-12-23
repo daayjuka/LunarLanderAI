@@ -1,7 +1,12 @@
 # egitilmis model dosyalar
 model/*
 model
-results/*
+
+# ham deney sonuclari git'e girer (.npz + config.json), modeller girmez
+results/**
+!results/*/
+!results/*/*.npz
+!results/*/config.json
 
 
 # Byte-compiled / optimized / DLL files

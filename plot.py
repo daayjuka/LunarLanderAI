@@ -1,7 +1,7 @@
 """results/ altındaki deney sonuçlarından grafikleri ve özet tabloyu üretir.
 
 Örnekler:
-  uv run plot.py                                   # tüm koşular -> plots/
+  uv run plot.py                                   # random, qlearning, dqn -> plots/main/
   uv run plot.py --runs random dqn dqn_decay0.99 --prefix ablation_eps
   uv run plot.py --labels dqn="DQN" qlearning="Q-learning (tabular)"
 """
@@ -31,7 +31,7 @@ plt.rcParams.update({
     "axes.edgecolor": AXIS, "axes.linewidth": 0.8, "axes.titlesize": 12,
     "axes.titleweight": "bold", "axes.titlelocation": "left", "axes.titlepad": 12,
     "xtick.color": TEXT_2, "ytick.color": TEXT_2, "xtick.major.size": 0, "ytick.major.size": 0,
-    "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8,
+    "axes.grid": True, "axes.axisbelow": True, "grid.color": GRID, "grid.linewidth": 0.8,
     "axes.spines.top": False, "axes.spines.right": False,
     "legend.frameon": False, "legend.labelcolor": TEXT,
 })
@@ -39,18 +39,22 @@ plt.rcParams.update({
 
 def parse_args():
     p = argparse.ArgumentParser(description="Deney sonuçlarını çiz")
-    p.add_argument("--runs", nargs="*", default=None, help="Çizilecek koşular (varsayılan: hepsi)")
+    p.add_argument("--runs", nargs="+", default=["random", "qlearning", "dqn"],
+                   help="Çizilecek koşular (results/ altındaki klasör adları)")
     p.add_argument("--labels", nargs="*", default=[], metavar="RUN=LABEL")
-    p.add_argument("--prefix", default="", help="Çıktı dosya adı öneki, ör. ablation_eps")
+    p.add_argument("--prefix", default="main",
+                   help="Çıktı alt klasörü, ör. ablation_eps -> plots/ablation_eps/")
     p.add_argument("--log-x", action="store_true",
                    help="Öğrenme eğrisinde log x ekseni (bölüm sayıları çok farklıysa)")
+    p.add_argument("--fresh", action="store_true",
+                   help="Final skorları analyze_failures.py --fresh ile ölçülen yeni başlangıçlardan al")
     p.add_argument("--window", type=int, default=100, help="Kayan ortalama penceresi")
     p.add_argument("--results-dir", default=os.path.join(ROOT, "results"))
     p.add_argument("--plots-dir", default=os.path.join(ROOT, "plots"))
     return p.parse_args()
 
 
-def load_runs(results_dir, names):
+def load_runs(results_dir, names, fresh=False):
     if names is None:
         names = sorted(d for d in os.listdir(results_dir)
                        if os.path.exists(os.path.join(results_dir, d, "config.json")))
@@ -61,7 +65,11 @@ def load_runs(results_dir, names):
         d = os.path.join(results_dir, name)
         with open(os.path.join(d, "config.json"), encoding="utf-8") as f:
             cfg = json.load(f)
-        seeds = [dict(np.load(p)) for p in sorted(glob.glob(os.path.join(d, "seed*.npz")))]
+        paths = sorted(glob.glob(os.path.join(d, "seed*.npz")))
+        seeds = [dict(np.load(p)) for p in paths]
+        if fresh:
+            for s, p in zip(seeds, paths):
+                s.update(np.load(os.path.join(d, "fresh_" + os.path.basename(p))))
         if not seeds:
             print(f"Uyarı: {name} içinde sonuç yok, atlanıyor")
             continue
@@ -75,13 +83,11 @@ def moving_average(x, w):
 
 
 def assign_colors(runs):
-    i = 0
+    # Ana yöntemlerin rengi her grafikte aynı kalır, varyantlar sonraki renkleri alır
+    fixed = {"random": BASELINE, "qlearning": SERIES[0], "dqn": SERIES[1]}
+    spare = iter(SERIES[2:])
     for r in runs:
-        if r["cfg"]["agent"] == "random":
-            r["color"] = BASELINE
-        else:
-            r["color"] = SERIES[i % len(SERIES)]
-            i += 1
+        r["color"] = fixed.get(r["name"]) or next(spare)
 
 
 def seed_curves(run, w):
@@ -97,9 +103,17 @@ def label_line_ends(ax, items, min_gap_frac=0.06):
     lo, hi = ax.get_ylim()
     gap = (hi - lo) * min_gap_frac
     items = sorted(items, key=lambda t: t[1])
-    ys = [items[0][1]]
-    for _, y, _, _ in items[1:]:
-        ys.append(max(y, ys[-1] + gap))
+    groups = []  # çakışan etiketler, gerçek değerlerinin ortasına dizilir
+    for _, y, _, _ in items:
+        groups.append([y])
+        while len(groups) > 1:
+            a, b = groups[-2], groups[-1]
+            top = np.mean(a) + gap * (len(a) - 1) / 2
+            bottom = np.mean(b) - gap * (len(b) - 1) / 2
+            if bottom - top >= gap:
+                break
+            groups[-2:] = [a + b]
+    ys = [np.mean(g) + gap * (i - (len(g) - 1) / 2) for g in groups for i in range(len(g))]
     for (x, _, text, _), y in zip(items, ys):
         ax.annotate(text, xy=(x, y), xytext=(6, 0), textcoords="offset points",
                     va="center", ha="left", color=TEXT, fontsize=9,
@@ -142,9 +156,10 @@ def plot_learning_curves(runs, labels, w, path, log_x=False):
     else:
         ax.set_xlim(0, x_max * 1.12 if x_max else 1)
     label_line_ends(ax, ends)
+    n_rows = -(-len(ax.get_legend_handles_labels()[0]) // 3)
     ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, fontsize=9,
               borderaxespad=0.2, handlelength=2.5)
-    ax.set_title("Learning curves: mean ± std over seeds", pad=30)
+    ax.set_title("Learning curves: mean ± std over seeds", pad=14 + 16 * n_rows)
     fig.tight_layout()
     fig.savefig(path, dpi=150, bbox_inches="tight", pad_inches=0.2)
     plt.close(fig)
@@ -167,8 +182,8 @@ def plot_final_returns(runs, labels, path):
                     xy=(i + 0.3, seed_means.mean()), xytext=(10, 0), textcoords="offset points",
                     va="center", fontsize=9, color=TEXT)
     ax.axhline(SOLVED, color=TEXT_2, lw=1, ls=":")
-    ax.annotate("solved (200)", xy=(1, SOLVED), xycoords=("axes fraction", "data"),
-                xytext=(-4, 4), textcoords="offset points", ha="right", color=TEXT_2, fontsize=9)
+    ax.annotate("solved (200)", xy=(0, SOLVED), xycoords=("axes fraction", "data"),
+                xytext=(4, 4), textcoords="offset points", ha="left", color=TEXT_2, fontsize=9)
     ax.set_xticks(range(len(runs)), [labels[r["name"]] for r in runs])
     ax.grid(axis="x", visible=False)
     ax.set_xlim(-0.6, len(runs) - 0.05)
@@ -225,9 +240,16 @@ def plot_epsilon(runs, labels, path):
     if not learners:
         return
     fig, ax = plt.subplots(figsize=(9, 3.6))
+    drawn = []  # aynı programı kullananlar tek çizgide, ortak etiketle
     for r in learners:
         eps = r["seeds"][0]["epsilons"]  # ε programı seed'den bağımsız
-        ax.plot(np.arange(1, len(eps) + 1), eps, color=r["color"], lw=2, label=labels[r["name"]])
+        same = next((d for d in drawn if np.array_equal(d[0], eps)), None)
+        if same:
+            same[2].append(labels[r["name"]])
+        else:
+            drawn.append((eps, r["color"], [labels[r["name"]]]))
+    for eps, color, names in drawn:
+        ax.plot(np.arange(1, len(eps) + 1), eps, color=color, lw=2, label=" = ".join(names))
     ax.set_xlabel("Training episode")
     ax.set_ylabel("ε (exploration rate)")
     ax.set_ylim(0, 1.05)
@@ -274,22 +296,22 @@ def write_summary(runs, labels, w, path):
 
 def main():
     args = parse_args()
-    runs = load_runs(args.results_dir, args.runs)
+    runs = load_runs(args.results_dir, args.runs, args.fresh)
     if not runs:
         raise SystemExit("Çizilecek sonuç yok. Önce experiments.py çalıştır.")
     labels = {r["name"]: DEFAULT_LABELS.get(r["name"], r["name"]) for r in runs}
     labels.update(dict(pair.split("=", 1) for pair in args.labels))
     assign_colors(runs)
 
-    os.makedirs(args.plots_dir, exist_ok=True)
-    pre = f"{args.prefix}_" if args.prefix else ""
-    out = lambda name: os.path.join(args.plots_dir, pre + name)
+    out_dir = os.path.join(args.plots_dir, args.prefix)
+    os.makedirs(out_dir, exist_ok=True)
+    out = lambda name: os.path.join(out_dir, name)
     plot_learning_curves(runs, labels, args.window, out("learning_curves.png"), args.log_x)
     plot_final_returns(runs, labels, out("final_returns.png"))
     plot_epsilon(runs, labels, out("epsilon_schedule.png"))
     plot_success_rate(runs, labels, out("success_rate.png"))
-    write_summary(runs, labels, args.window, os.path.join(args.results_dir, pre + "summary.md"))
-    print(f"\nGrafikler kaydedildi: {args.plots_dir}")
+    write_summary(runs, labels, args.window, out("summary.md"))
+    print(f"\nGrafikler kaydedildi: {out_dir}")
 
 
 if __name__ == "__main__":

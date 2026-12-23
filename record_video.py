@@ -7,6 +7,9 @@ from gymnasium.wrappers import RecordVideo
 from main import make_agent, MODEL_DIR
 from agents import DQNAgent, QLearningAgent
 
+VIDEO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "videos")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
@@ -24,7 +27,7 @@ def main():
 
     env = RecordVideo(
         env,
-        video_folder="videos",
+        video_folder=VIDEO_DIR,
         episode_trigger=lambda episode: episode == 0,
         name_prefix=os.path.splitext(args.model)[0]
     )

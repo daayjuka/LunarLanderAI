@@ -26,3 +26,16 @@ def custom_reward(reward, next_obs):
             penalty += 0.3
 
     return reward - penalty
+
+
+GROUND_ENGINE_PENALTY = 0.3
+
+
+def ground_engine_penalty(reward, obs, action):
+    """
+    Penalises firing any engine while both legs are already on the ground,
+    so that the agent learns to shut down after touchdown.
+    """
+    if obs[6] and obs[7] and action != 0:
+        return reward - GROUND_ENGINE_PENALTY
+    return reward

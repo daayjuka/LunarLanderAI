@@ -1,0 +1,12 @@
+{
+  "agent": "qlearning",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "episodes": 20000,
+  "eval_episodes": 100,
+  "overrides": {},
+  "custom_reward": false
+}

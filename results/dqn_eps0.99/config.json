@@ -1,0 +1,14 @@
+{
+  "agent": "dqn",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "episodes": 1000,
+  "eval_episodes": 100,
+  "overrides": {
+    "epsilon_decay": 0.99
+  },
+  "custom_reward": false
+}
