@@ -61,11 +61,15 @@ The state is fully observable and there is no opponent.
 
 **Reward.** Let
 
-$$\Phi(s) = -100\sqrt{x^2 + y^2} \;-\; 100\sqrt{v_x^2 + v_y^2} \;-\; 100\,\lvert\theta\rvert \;+\; 10\,c_L \;+\; 10\,c_R .$$
+```math
+\Phi(s) = -100\sqrt{x^2 + y^2} \;-\; 100\sqrt{v_x^2 + v_y^2} \;-\; 100\,\lvert\theta\rvert \;+\; 10\,c_L \;+\; 10\,c_R .
+```
 
 The per-step reward is
 
-$$R(s,a,s') = \Phi(s') - \Phi(s) \;-\; 0.3\cdot\mathbb{1}[a = 2] \;-\; 0.03\cdot\mathbb{1}[a \in \{1,3\}] \;+\; R_{\text{end}}(s'),$$
+```math
+R(s,a,s') = \Phi(s') - \Phi(s) \;-\; 0.3\cdot\mathbb{1}[a = 2] \;-\; 0.03\cdot\mathbb{1}[a \in \{1,3\}] \;+\; R_{\text{end}}(s'),
+```
 
 where $R_{\text{end}} = -100$ if the lander crashes or leaves the screen, $+100$ if it comes to rest, and $0$ otherwise.
 
@@ -73,7 +77,9 @@ The first term rewards moving closer to the pad, slowing down, staying upright a
 
 **Objective.** The agent maximises the expected discounted return
 
-$$G_t = \sum_{k=0}^{\infty} \gamma^{k}\, r_{t+k+1}.$$
+```math
+G_t = \sum_{k=0}^{\infty} \gamma^{k}\, r_{t+k+1}.
+```
 
 **Termination vs. truncation in the update.** In both methods we stop bootstrapping, i.e. use $Q(s',\cdot) = 0$, **only when the episode is terminated** (crash, out of bounds, at rest). When an episode is cut off by the 1,000-step time limit, the next state is not a real terminal state, so we still bootstrap from it.
 
@@ -83,7 +89,9 @@ $$G_t = \sum_{k=0}^{\infty} \gamma^{k}\, r_{t+k+1}.$$
 
 Both methods learn the optimal action-value function
 
-$$Q^*(s,a) = \sum_{s'} P(s' \mid s,a)\,\Big[R(s,a,s') + \gamma \max_{a'} Q^*(s',a')\Big]$$
+```math
+Q^{\ast}(s,a) = \sum_{s'} P(s' \mid s,a)\,\Big[R(s,a,s') + \gamma \max_{a'} Q^{\ast}(s',a')\Big]
+```
 
 without knowing $P$, from sampled transitions $(s, a, r, s')$. Once Q is learned, the policy is $\pi(s) = \arg\max_a Q(s,a)$. We chose Q-values rather than state values $V$ because extracting a policy from $V$ requires a one-step look-ahead with the transition model, which we do not have.
 
@@ -95,7 +103,9 @@ The random agent samples an action uniformly from $\mathcal{A}$ at every step. I
 
 **State representation.** A Q-table needs a finite state space, so we map each observation to a discrete cell. Each of the six continuous variables $s_i$ is clipped to a range $[l_i, h_i]$ and split into $b_i$ equal-width bins:
 
-$$\phi_i(s) = \min\!\left(b_i - 1,\; \max\!\left(0,\; \left\lfloor b_i \,\frac{s_i - l_i}{h_i - l_i} \right\rfloor\right)\right), \qquad \phi(s) = \big(\phi_1(s), \dots, \phi_6(s),\; c_L,\; c_R\big).$$
+```math
+\phi_i(s) = \min\!\left(b_i - 1,\; \max\!\left(0,\; \left\lfloor b_i \,\frac{s_i - l_i}{h_i - l_i} \right\rfloor\right)\right), \qquad \phi(s) = \big(\phi_1(s), \dots, \phi_6(s),\; c_L,\; c_R\big).
+```
 
 | Variable | $x$ | $y$ | $v_x$ | $v_y$ | $\theta$ | $\omega$ |
 |---|---|---|---|---|---|---|
@@ -106,13 +116,17 @@ The ranges cover the region where the lander spends almost all of its time. Valu
 
 **Update rule.** After every transition $(s, a, r, s')$ we apply the Q-learning update:
 
-$$Q(\phi(s),a) \leftarrow Q(\phi(s),a) + \alpha_t \Big[\, \underbrace{r + \gamma\,(1-d)\max_{a'} Q(\phi(s'),a')}_{\text{sample}} \;-\; Q(\phi(s),a) \Big].$$
+```math
+Q(\phi(s),a) \leftarrow Q(\phi(s),a) + \alpha_t \Big[\, \underbrace{r + \gamma\,(1-d)\max_{a'} Q(\phi(s'),a')}_{\text{sample}} \;-\; Q(\phi(s),a) \Big].
+```
 
 Here $d = 1$ if the episode terminated and $0$ otherwise. Q-learning is **off-policy**: the target uses the greedy $\max_{a'}$ regardless of which action the exploring agent takes next, so it learns the greedy policy while following an ε-greedy one.
 
 **Learning rate.** Each state-action pair has its own step size, which shrinks with its visit count $n(s,a)$ down to a floor $\alpha_{\min}$:
 
-$$\alpha_t(s,a) = \max\!\left(\alpha_{\min},\; \frac{1}{\sqrt{n(s,a)}}\right).$$
+```math
+\alpha_t(s,a) = \max\!\left(\alpha_{\min},\; \frac{1}{\sqrt{n(s,a)}}\right).
+```
 
 Rarely visited cells therefore learn quickly, while frequently visited cells average over many noisy samples. The noise comes from the many different continuous states that share one cell. Convergence theory for Q-learning asks for a step size that decreases over time; the floor $\alpha_{\min}$ keeps learning from stopping completely. The default is $\alpha_{\min} = 0.05$. Section 5.4 shows that $0.01$ works better.
 
@@ -124,7 +138,9 @@ Instead of a table, DQN represents Q with a neural network $Q_\theta(s,\cdot)$ t
 
 **Objective.** The network is trained to make $Q_\theta$ satisfy the Bellman equation on transitions sampled from a replay buffer $\mathcal{D}$:
 
-$$y = r + \gamma\,(1-d)\max_{a'} Q_{\theta^-}(s',a'), \qquad \mathcal{L}(\theta) = \mathbb{E}_{(s,a,r,s',d)\sim\mathcal{D}}\Big[\,\ell_{\text{Huber}}\big(Q_\theta(s,a) - y\big)\Big].$$
+```math
+y = r + \gamma\,(1-d)\max_{a'} Q_{\theta^-}(s',a'), \qquad \mathcal{L}(\theta) = \mathbb{E}_{(s,a,r,s',d)\sim\mathcal{D}}\Big[\,\ell_{\text{Huber}}\big(Q_\theta(s,a) - y\big)\Big].
+```
 
 Two standard ingredients from Mnih et al. (2015) make this stable:
 
@@ -167,11 +183,15 @@ The environment reward already contains potential-based shaping toward the pad, 
 
 **(a) Landing penalty (custom reward).** The aim was a softer, more upright touchdown. Close to the ground ($y < 0.3$) we subtract a penalty for unsafe motion:
 
-$$R'(s,a,s') = R(s,a,s') - \Big(0.5\cdot\mathbb{1}[v_y' < -0.5] + 0.3\cdot\mathbb{1}[\lvert v_x'\rvert > 0.3] + 0.3\cdot\mathbb{1}[\lvert\theta'\rvert > 0.2]\Big)\cdot\mathbb{1}[y' < 0.3].$$
+```math
+R'(s,a,s') = R(s,a,s') - \Big(0.5\cdot\mathbb{1}[v_y' < -0.5] + 0.3\cdot\mathbb{1}[\lvert v_x'\rvert > 0.3] + 0.3\cdot\mathbb{1}[\lvert\theta'\rvert > 0.2]\Big)\cdot\mathbb{1}[y' < 0.3].
+```
 
 **(b) Ground-engine penalty.** This came out of our failure analysis (Section 6.3). A trained DQN often lands but keeps firing small engine pulses, so the lander never comes to rest and the episode runs until the 1,000-step limit. To discourage this we penalise any engine use while both legs are on the ground:
 
-$$R'(s,a,s') = R(s,a,s') - 0.3\cdot\mathbb{1}[c_L = c_R = 1 \;\wedge\; a \neq 0].$$
+```math
+R'(s,a,s') = R(s,a,s') - 0.3\cdot\mathbb{1}[c_L = c_R = 1 \;\wedge\; a \neq 0].
+```
 
 The value 0.3 equals the cost of one main-engine frame. Neither penalty is potential-based, so in principle they can change the optimal policy. Penalty (b) is meant to change it: it makes "switch off after touchdown" strictly better than hovering on the ground.
 
@@ -185,7 +205,9 @@ Both agents use **ε-greedy exploration**. At each step the agent takes a unifor
 
 ε starts at 1 (fully random) and is decayed exponentially **once per episode** down to a floor:
 
-$$\varepsilon_k = \max\!\left(\varepsilon_{\min},\; \varepsilon_0\, d^{\,k}\right), \qquad \varepsilon_0 = 1 .$$
+```math
+\varepsilon_k = \max\!\left(\varepsilon_{\min},\; \varepsilon_0\, d^{\,k}\right), \qquad \varepsilon_0 = 1 .
+```
 
 | | $d$ | $\varepsilon_{\min}$ | ε reaches its floor after |
 |---|---|---|---|
