@@ -20,7 +20,7 @@ class HeuristicAgent:
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     p.add_argument("--episodes", type=int, default=100)
     args = p.parse_args()
 

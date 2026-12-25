@@ -8,12 +8,12 @@
 | Kaan Develioğlu | 2201217 |
 | Ceyda Alkan | 2201677 |
 
-**Summary.** We train agents to land the Gymnasium `LunarLander-v3` spacecraft on its landing pad. We compare two value-based methods from the course: **tabular Q-learning** on a discretised state space and a **Deep Q-Network (DQN)**, which approximates Q with a neural network. Both are compared against a **random agent**. Each method is trained with 3 random seeds and evaluated on 100 unseen start states per seed with the greedy policy. Results are reported as mean ± std over seeds. DQN reaches an average return of **227.6 ± 10.4** (81% of episodes solved) after only 1,000 training episodes. Tabular Q-learning reaches **153.8 ± 17.5** (58%) after 20,000 episodes, and the random agent gets **−181.7 ± 8.5**. Our ablations show:
+**Summary.** We train agents to land the Gymnasium `LunarLander-v3` spacecraft on its landing pad. We compare two value-based methods from the course: **tabular Q-learning** on a discretised state space and a **Deep Q-Network (DQN)**, which approximates Q with a neural network. Both are compared against a **random agent** and a hand-written heuristic. Each method is trained with 5 random seeds and evaluated on 100 unseen start states per seed with the greedy policy. Results are reported as mean ± std over seeds. DQN reaches an average return of **226.2 ± 8.6** (78% of episodes solved) after only 1,000 training episodes. Tabular Q-learning reaches **164.4 ± 20.4** (60%) after 20,000 episodes, and the random agent gets **−182.8 ± 6.7**. Our ablations show:
 
 - The ε decay rate decides whether DQN converges within its budget.
 - The discretisation resolution must be neither too coarse nor too fine.
-- Lowering the minimum learning rate of Q-learning raises it to **212.7 ± 10.7** (82%).
-- A failure analysis showed that DQN often lands but keeps firing its engines until the time limit. A penalty against this gave a small improvement (**242.2 ± 7.0**, 86%), which we do not consider conclusive.
+- Lowering the minimum learning rate of Q-learning raises it to **202.8 ± 17.6** (78%).
+- A failure analysis showed that DQN often lands but keeps firing its engines until the time limit. A penalty against this improved the return in 4 of 5 seeds (**243.4 ± 5.7**, 87%), but it does not remove the problem.
 
 ---
 
@@ -45,9 +45,10 @@ The problem is hard for three reasons:
 - **The dynamics are unknown.** The agent never sees the physics model $T$.
 - **Credit assignment is long.** The landing bonus arrives only at the end of an episode of up to 1,000 steps, and a single bad move near the ground (too fast, too tilted) causes a crash.
 
-![The LunarLander-v3 environment](plots/environment.png)
-
-*The environment (Gymnasium 1.4.0). The purple body is the lander with its two legs, the two yellow flags mark the landing pad, the white area is the terrain, and the red dots are particles from the engines.*
+<p align="center">
+  <img src="plots/environment.gif" alt="A trained DQN agent landing in LunarLander-v3" width="600"><br>
+  <em>The environment (Gymnasium 1.4.0), with a trained DQN agent landing (return 273). The purple body is the lander with its two legs, the two yellow flags mark the landing pad, the white area is the terrain, and the red dots are particles from the engines.</em>
+</p>
 
 ### 1.2 MDP formulation
 
@@ -254,7 +255,7 @@ How fast ε decays is a design choice whose effect we measured (Section 5.2). Du
 | Replay buffer / batch / update every | — | 100,000 / 64 / 4 steps |
 | Target network | — | soft update, $\tau = 10^{-3}$ |
 | Loss / gradient clipping | — | Huber / max norm 10 |
-| Random seeds | 3 (0, 1, 2) | 3 (0, 1, 2) |
+| Random seeds | 5 (0–4) | 5 (0–4) |
 
 We chose the hyperparameters by trial and error, starting from common values for this environment, and then varied the most important design choices one at a time in the ablations below. The training budgets differ because each method was trained until its learning curve flattened (Section 6.1). Tabular Q-learning learns much more slowly per episode.
 
@@ -265,13 +266,14 @@ We chose the hyperparameters by trial and error, starting from common values for
 - Each seed's best checkpoint is run for **100 episodes with the greedy policy** (ε = 0).
 - Ablations (Sections 5.2–5.5) are evaluated on start states from seed 100,000 + 1000·σ onward.
 - We used those results to pick the tuned settings. The **final comparison (Section 6) is therefore measured on a second, separate set of start states** (seed 200,000 + 1000·σ onward) that was never used for training, model selection or tuning.
-- Because the two evaluation sets differ, the same model can score slightly differently in an ablation table and in the final table. For example, DQN gets 229.1 in Section 5 and 227.6 in Section 6.
+- Because the two evaluation sets differ, the same model can score slightly differently in an ablation table and in the final table. For example, DQN gets 229.5 in Section 5 and 226.2 in Section 6.
+- We picked the tuned settings after running seeds 0–2 and added seeds 3 and 4 for every configuration afterwards. All tables use all 5 seeds.
 
-**Compute.** All experiments ran on a laptop CPU (Intel Core i7-11800H, 16 GB RAM), without a GPU.
+**Compute.** All experiments ran on a laptop CPU (Intel Core i7-11800H, 16 GB RAM), without a GPU. With 8 training runs in parallel, one DQN run (1,000 episodes) took about 5 minutes and one Q-learning run (20,000 episodes) about 15 minutes.
 
 **Metrics.**
 
-- **Average return:** mean evaluation return of a seed, then mean ± std of these 3 seed means.
+- **Average return:** mean evaluation return of a seed, then mean ± std of these 5 seed means.
 - **Success rate:** share of evaluation episodes with return ≥ 200.
 - **Episodes to converge:** first training episode at which the 100-episode moving average of training returns reaches 200, averaged over the seeds that reached it.
 - **Outcome analysis:** how each evaluation episode ends (Section 6.3).
@@ -282,24 +284,24 @@ Learning curves show the 100-episode moving average of training returns, mean ±
 
 | DQN ε decay $d$ | ε after 1,000 episodes | Eval return | Success rate | Episodes to converge |
 |---|---|---|---|---|
-| 0.99 (fast) | 0.01 | 213.8 ± 22.1 | 66.0 ± 17.1% | 586 ± 3 |
-| **0.995 (default)** | 0.01 | **229.1 ± 7.8** | **80.0 ± 6.5%** | **522 ± 18** |
-| 0.999 (slow) | 0.37 | 87.0 ± 87.4 | 32.0 ± 24.5% | not reached (0/3 seeds) |
+| 0.99 (fast) | 0.01 | 222.5 ± 20.3 | 73.6 ± 16.8% | 586 ± 59 |
+| **0.995 (default)** | 0.01 | **229.5 ± 6.2** | **81.0 ± 5.2%** | **502 ± 29** |
+| 0.999 (slow) | 0.37 | 133.7 ± 88.6 | 48.6 ± 27.9% | not reached (0/5 seeds) |
 
 ![ε decay ablation](plots/ablation_epsilon/learning_curves.png)
 
-The decay rate has a large effect:
+Decaying too slowly hurts a lot, while decaying faster than the default makes a much smaller difference:
 
-- **Slow decay (0.999).** After 1,000 episodes the agent still acts randomly 37% of the time. Its training curve has barely passed 0, no seed converges, and the evaluation results vary enormously between seeds. It simply has not had enough exploitation within the budget.
-- **Fast decay (0.99).** The agent stops exploring after about 460 episodes. It learns fastest at the very beginning but ends lower and much less consistently across seeds: two seeds score about 229, but the third only 183, because it settled on a worse policy before it had explored enough.
-- **Default (0.995).** The best trade-off between exploration and exploitation for this budget.
+- **Slow decay (0.999).** After 1,000 episodes the agent still acts randomly 37% of the time. Its training curve has barely passed 0 and no seed converges. With exploration switched off, the evaluation results vary enormously: the seed means range from −24 to 205. The agent has not had enough exploitation within the budget to learn a reliable policy.
+- **Fast decay (0.99).** The agent stops exploring after about 460 episodes. Four of the five seeds do as well as the default (229–239), but one scores only 183, probably because it settled on a worse policy before it had explored enough. On average the return is close to the default, but the result is less reliable and convergence is slower (586 vs. 502 episodes).
+- **Default (0.995).** The most reliable choice for this budget: a similar or higher return with a much smaller spread between seeds.
 
 ### 5.3 Reward design: landing penalty (DQN)
 
 | | Eval return | Success rate | Episodes to converge |
 |---|---|---|---|
-| DQN, original reward | 229.1 ± 7.8 | 80.0 ± 6.5% | 522 ± 18 |
-| DQN + landing penalty | 231.2 ± 5.5 | 78.7 ± 5.6% | 580 ± 27 |
+| DQN, original reward | 229.5 ± 6.2 | 81.0 ± 5.2% | 502 ± 29 |
+| DQN + landing penalty | 230.0 ± 4.8 | 80.0 ± 4.8% | 569 ± 41 |
 
 ![Reward ablation](plots/ablation_reward/learning_curves.png)
 
@@ -311,16 +313,16 @@ Our explanation: the original shaping term $\Phi$ already penalises speed and ti
 
 | Bins per variable ($x, y, v_x, v_y, \theta, \omega$) | Discrete states | Eval return | Success rate | Episodes to converge |
 |---|---|---|---|---|
-| Coarse (2, 2, 3, 3, 3, 3) | 1,296 | 113.1 ± 85.9 | 41.7 ± 19.6% | not reached (0/3) |
-| **Default (4, 4, 5, 5, 5, 5)** | 40,000 | **160.6 ± 5.3** | **58.7 ± 4.8%** | **11,412 ± 700 (3/3)** |
-| Fine (6, 6, 7, 7, 7, 7) | 345,744 | 83.4 ± 18.5 | 27.3 ± 0.9% | not reached (0/3) |
+| Coarse (2, 2, 3, 3, 3, 3) | 1,296 | 126.2 ± 75.6 | 42.8 ± 20.4% | not reached (0/5) |
+| **Default (4, 4, 5, 5, 5, 5)** | 40,000 | **171.2 ± 17.1** | **62.6 ± 8.5%** | **11,617 ± 1,163 (5/5)** |
+| Fine (6, 6, 7, 7, 7, 7) | 345,744 | 88.7 ± 16.0 | 27.2 ± 5.1% | not reached (0/5) |
 
 ![Bins ablation](plots/ablation_bins/learning_curves.png)
 
 This is the classic trade-off of state aggregation:
 
-- **Coarse bins** make each cell mix very different situations, for example "slightly too fast" and "far too fast". One action cannot be right for all of them. The results also vary greatly between seeds: the seed means are 143, −4 and 200.
-- **Fine bins** could represent a better policy, but the table is 8.6 times larger. In 20,000 episodes most cells are visited only a few times, so their Q-values stay close to their initial value of 0, and the learning curve stays flat at about 80.
+- **Coarse bins** make each cell mix very different situations, for example "slightly too fast" and "far too fast". One action cannot be right for all of them. The results also vary greatly between seeds: the seed means range from −4 to 200.
+- **Fine bins** could represent a better policy, but the table is 8.6 times larger. In 20,000 episodes most cells are visited only a few times, so their Q-values stay close to their initial value of 0, and the learning curve stays flat at about 90.
 - **The default** is the best balance we found.
 
 This experiment also shows the main limitation of tabular Q-learning: the resolution we can afford is limited by how much experience each cell gets.
@@ -331,17 +333,17 @@ The outcome analysis of the default agents (Section 6.3) suggested one change pe
 
 | | Eval return | Success rate | Episodes to converge |
 |---|---|---|---|
-| Q-learning, $\alpha_{\min} = 0.05$ | 160.6 ± 5.3 | 58.7 ± 4.8% | 11,412 ± 700 |
-| **Q-learning, $\alpha_{\min} = 0.01$** | **212.2 ± 7.5** | **83.0 ± 1.4%** | 11,123 ± 775 |
-| DQN, original reward | 229.1 ± 7.8 | 80.0 ± 6.5% | 522 ± 18 |
-| **DQN + ground-engine penalty** | **249.2 ± 5.6** | **91.7 ± 2.4%** | 530 ± 66 |
+| Q-learning, $\alpha_{\min} = 0.05$ | 171.2 ± 17.1 | 62.6 ± 8.5% | 11,617 ± 1,163 |
+| **Q-learning, $\alpha_{\min} = 0.01$** | **207.1 ± 9.3** | **81.0 ± 3.0%** | 11,507 ± 817 |
+| DQN, original reward | 229.5 ± 6.2 | 81.0 ± 5.2% | 502 ± 29 |
+| **DQN + ground-engine penalty** | **247.8 ± 4.6** | **91.2 ± 3.4%** | 518 ± 60 |
 
 ![Q-learning learning-rate improvement](plots/improve_qlearning/outcomes.png)
 ![DQN ground-penalty improvement](plots/improve_dqn/outcomes.png)
 
-**Q-learning, smaller learning-rate floor.** Many Q-learning failures were crashes and low-scoring landings near the ground. This is the region where many different continuous states fall into the same cell, so the sampled targets of a cell vary a lot. With $\alpha_{\min} = 0.05$ the Q-value of a frequently visited cell keeps jumping after each new sample. With $\alpha_{\min} = 0.01$ it averages over roughly 100 samples, which gives a much more stable estimate. Crashes drop from 23.7% to 11.3% and the success rate rises from 59% to 83%. This matches the theory: Q-learning converges only if the learning rate decreases over time. We call this setting **Q-learning (tuned)**.
+**Q-learning, smaller learning-rate floor.** Many Q-learning failures were crashes and low-scoring landings near the ground. This is the region where many different continuous states fall into the same cell, so the sampled targets of a cell vary a lot. With $\alpha_{\min} = 0.05$ the Q-value of a frequently visited cell keeps jumping after each new sample. With $\alpha_{\min} = 0.01$ it averages over roughly 100 samples, which gives a much more stable estimate. Crashes drop from 19.6% to 11.4% and the success rate rises from 63% to 81%. This matches the theory: Q-learning converges only if the learning rate decreases over time. We call this setting **Q-learning (tuned)**.
 
-**DQN, ground-engine penalty.** On the ablation evaluation set the penalty cuts "time limit, on the ground" episodes from 15.7% to 5.7% and raises the success rate from 80% to 92%. **However, on the separate final evaluation set the improvement is much smaller** (Section 6). We therefore treat it as a small and uncertain improvement, not a clear one. We call this setting **DQN (tuned)**.
+**DQN, ground-engine penalty.** On the ablation evaluation set the penalty cuts "time limit, on the ground" episodes from 15.0% to 6.0% and raises the success rate from 81% to 91%. On the separate final evaluation set the improvement is smaller but points in the same direction (Section 6). We call this setting **DQN (tuned)**.
 
 ---
 
@@ -353,18 +355,18 @@ All numbers below are measured on the final evaluation set, which was never used
 
 | Method | Training episodes | Eval return | Success rate (≥ 200) | Episodes to converge (MA100 ≥ 200) |
 |---|---|---|---|---|
-| Random | — | −181.7 ± 8.5 | 0.0 ± 0.0% | — |
-| Hand-written heuristic (no learning) | — | 230.8 ± 12.6 | 87.0 ± 4.1% | — |
-| Q-learning | 20,000 | 153.8 ± 17.5 | 58.0 ± 3.6% | 11,412 ± 700 (3/3 seeds) |
-| Q-learning (tuned, $\alpha_{\min}=0.01$) | 20,000 | 212.7 ± 10.7 | 81.7 ± 4.5% | 11,123 ± 775 (3/3 seeds) |
-| DQN | 1,000 | 227.6 ± 10.4 | 81.3 ± 7.3% | 522 ± 18 (3/3 seeds) |
-| **DQN (tuned, ground-engine penalty)** | 1,000 | **242.2 ± 7.0** | **85.7 ± 4.0%** | 530 ± 66 (3/3 seeds) |
+| Random | — | −182.8 ± 6.7 | 0.0 ± 0.0% | — |
+| Hand-written heuristic (no learning) | — | 231.0 ± 9.9 | 87.8 ± 3.3% | — |
+| Q-learning | 20,000 | 164.4 ± 20.4 | 60.2 ± 5.2% | 11,617 ± 1,163 (5/5 seeds) |
+| Q-learning (tuned, $\alpha_{\min}=0.01$) | 20,000 | 202.8 ± 17.6 | 78.4 ± 6.3% | 11,507 ± 817 (5/5 seeds) |
+| DQN | 1,000 | 226.2 ± 8.6 | 78.4 ± 7.0% | 502 ± 29 (5/5 seeds) |
+| **DQN (tuned, ground-engine penalty)** | 1,000 | **243.4 ± 5.7** | **86.8 ± 3.5%** | 518 ± 60 (5/5 seeds) |
 
-*Mean ± std over 3 seeds. Each seed is evaluated for 100 episodes with the greedy policy (ε = 0), using its best training checkpoint. The two baselines are not trained; they are evaluated on the same start states.*
+*Mean ± std over 5 seeds. Each seed is evaluated for 100 episodes with the greedy policy (ε = 0), using its best training checkpoint. The two baselines are not trained; they are evaluated on the same start states.*
 
 ![Learning curves](plots/final/learning_curves.png)
 
-*Learning curves: 100-episode moving average of training returns, mean ± std over 3 seeds. The x-axis is logarithmic because the methods were trained for very different numbers of episodes.*
+*Learning curves: 100-episode moving average of training returns, mean ± std over 5 seeds. The x-axis is logarithmic because the methods were trained for very different numbers of episodes.*
 
 ![Final performance](plots/final/final_returns.png)
 
@@ -374,11 +376,11 @@ All numbers below are measured on the final evaluation set, which was never used
 
 **What the results show:**
 
-- **Both methods learn.** All variants are far above the random agent: about 335–425 points higher, a gap roughly 20 times larger than the variation across seeds.
-- **DQN is far more sample-efficient.** It reaches a moving-average return of 200 after about 520 episodes. Tabular Q-learning needs about 11,400 episodes, roughly **22 times more experience**, and with default settings it still ends 74 points lower.
-- **Tuning closes much of the gap for Q-learning.** With a smaller learning-rate floor, tabular Q-learning (212.7) almost reaches default DQN (227.6) in success rate (82% vs. 81%), though with 20 times more training and a lower average return.
-- **The ground-engine penalty helps DQN only a little on unseen start states.** The return rises from 227.6 to 242.2 and the success rate from 81% to 86%. Both differences are smaller than or similar to the spread between seeds (about 7–10 points), so with 3 seeds we cannot call this improvement significant.
-- **DQN reaches the level of the hand-written heuristic.** The heuristic scores 230.8 with 87% success, about the same as default DQN (227.6, 81%) and tuned DQN (242.2, 86%); the differences are within about one standard deviation. DQN gets there from the reward signal alone, without being told any landing rules. Tabular Q-learning stays below the heuristic, even when tuned.
+- **Both methods learn.** All variants are far above the random agent: about 345–425 points higher, a gap more than 15 times larger than the variation across seeds.
+- **DQN is far more sample-efficient.** It reaches a moving-average return of 200 after about 500 episodes. Tabular Q-learning needs about 11,600, roughly **23 times more episodes**, and with default settings it still ends 62 points lower.
+- **Tuning closes much of the gap for Q-learning.** With a smaller learning-rate floor, tabular Q-learning reaches the same success rate as default DQN (both 78%), though with 20 times more training episodes and a lower average return (202.8 vs. 226.2).
+- **The ground-engine penalty improves DQN moderately.** The return rises from 226.2 to 243.4 and the success rate from 78% to 87%. The return is higher in 4 of the 5 seeds, and the average gain (17 points) is about two to three times the spread between seeds (6–9 points). With 5 seeds this is good evidence, but not proof, that the penalty helps.
+- **DQN reaches the level of the hand-written heuristic.** The heuristic scores 231.0 with 88% success. Default DQN has a similar return (226.2) but solves fewer episodes (78%); tuned DQN has a slightly higher return (243.4) and about the same success rate (87%). DQN gets there from the reward signal alone, without being told any landing rules. Tabular Q-learning stays below the heuristic, even when tuned.
 
 ### 6.2 Why DQN performs better
 
@@ -396,30 +398,30 @@ We replayed every evaluation episode and classified how it ended:
 
 | Method | Solved (≥ 200) | Landed, return < 200 | Time limit, on the ground | Time limit, in the air | Flew out of bounds | Crashed |
 |---|---|---|---|---|---|---|
-| Random | 0.0% | 0.0% | 0.0% | 0.0% | 11.7% | 88.3% |
-| Q-learning | 58.0% | 13.0% | 2.0% | 1.7% | 0.3% | 25.0% |
-| Q-learning (tuned) | 81.7% | 5.7% | 0.7% | 0.7% | 0.0% | 11.3% |
-| DQN | 81.3% | 1.7% | 13.0% | 0.3% | 0.3% | 3.3% |
-| DQN (tuned) | 85.7% | 1.3% | 12.0% | 0.3% | 0.0% | 0.7% |
+| Random | 0.0% | 0.0% | 0.0% | 0.0% | 11.0% | 89.0% |
+| Q-learning | 60.2% | 13.6% | 2.6% | 2.2% | 0.2% | 21.2% |
+| Q-learning (tuned) | 78.4% | 5.8% | 0.8% | 0.4% | 0.4% | 14.2% |
+| DQN | 78.4% | 2.4% | 16.6% | 0.2% | 0.2% | 2.2% |
+| DQN (tuned) | 86.8% | 1.8% | 10.2% | 0.8% | 0.0% | 0.4% |
 
 ![How evaluation episodes end](plots/final/outcomes.png)
 
 **The two methods fail in different ways:**
 
-- **The random agent** crashes in almost every episode (88%) or drifts off the screen (12%).
-- **Tabular Q-learning mainly crashes** (25%) or lands with a low score (13%), for example off the pad or after wasting a lot of fuel. Both failures happen near the ground, where the coarse cells cannot tell a safe descent speed from a dangerous one. The tuned learning rate halves the crashes but does not remove them.
-- **DQN almost never crashes** (3%). Its typical failure is different: **it lands but does not switch off.** In 13% of episodes it touches down and then keeps firing small engine pulses, so the lander never comes to rest. The +100 landing bonus is never paid and the episode is cut off after 1,000 steps. Because they lose the bonus and keep paying fuel costs, these episodes typically end with only about 100–170 points. They form the lower group of DQN returns in the final-performance plot. The `failure` video in Section 7 shows such an episode.
-- **The ground-engine penalty targets exactly this failure.** It also almost removes DQN's crashes (3.3% → 0.7%), but on the final evaluation set the "time limit, on the ground" share only falls from 13.0% to 12.0%, while on the ablation set it fell from 15.7% to 5.7%. The penalty does fix some episodes, as the `fixed` video shows, but it does not reliably solve the problem. A stronger penalty or more training would be the next things to try.
+- **The random agent** crashes in almost every episode (89%) or drifts off the screen (11%).
+- **Tabular Q-learning mainly crashes** (21%) or lands with a low score (14%), for example off the pad or after wasting a lot of fuel. Both failures happen near the ground, where the coarse cells cannot tell a safe descent speed from a dangerous one. The tuned learning rate cuts the crashes by about a third (to 14%) but does not remove them.
+- **DQN almost never crashes** (2%). Its typical failure is different: **it lands but does not switch off.** In 17% of episodes it touches down and then keeps firing small engine pulses, so the lander never comes to rest. The +100 landing bonus is never paid and the episode is cut off after 1,000 steps. Because they lose the bonus and keep paying fuel costs, these episodes typically end with only about 100–170 points. They form the lower group of DQN returns in the final-performance plot. The `failure` video in Section 7 shows such an episode.
+- **The ground-engine penalty targets exactly this failure.** On the final evaluation set the "time limit, on the ground" share falls from 16.6% to 10.2% (on the ablation set from 15.0% to 6.0%), and crashes fall from 2.2% to 0.4%. The penalty fixes some episodes, as the `fixed` video shows, but it does not solve the problem completely. A stronger penalty or more training would be the next things to try.
 
 ### 6.4 Limitations
 
-- **Only 3 seeds per configuration.** With this few seeds the standard deviations are rough estimates, and differences of the order of one standard deviation, such as the effect of the ground-engine penalty, are not conclusive.
+- **Only 5 seeds per configuration.** The standard deviations are still rough estimates, and differences of the order of one standard deviation, such as fast vs. default ε decay, are not conclusive.
 - **Hyperparameters were chosen by trial and error** and varied one at a time, not by a systematic search.
 - **The training budgets of the two methods differ** (20,000 vs. 1,000 episodes). We compare them at the point where each has converged, not at equal experience.
 
 ### 6.5 Conclusion
 
-We trained agents to land the `LunarLander-v3` spacecraft and compared tabular Q-learning on a discretised state space with a DQN on the raw state. On start states never used for training or tuning, DQN reaches an average return of 227.6 ± 10.4 (81% success) after 1,000 episodes, and default Q-learning reaches 153.8 ± 17.5 (58%) after 20,000, compared with −181.7 ± 8.5 for a random agent. DQN learns from far fewer episodes because its network generalises between similar states, while the table must learn every cell separately. The design choices matter as much as the method: a slow ε decay prevents DQN from converging within its budget, bins that are too coarse or too fine hurt Q-learning, and a smaller learning-rate floor raises Q-learning to 212.7 ± 10.7 (82%). DQN performs at the level of a hand-written controller, but it sometimes lands without switching off its engines. Our penalty for this gave 242.2 ± 7.0 (86%), a small improvement that 3 seeds cannot confirm.
+We trained agents to land the `LunarLander-v3` spacecraft and compared tabular Q-learning on a discretised state space with a DQN on the raw state. On start states never used for training or tuning, DQN reaches an average return of 226.2 ± 8.6 (78% success) after 1,000 episodes, and default Q-learning reaches 164.4 ± 20.4 (60%) after 20,000, compared with −182.8 ± 6.7 for a random agent. DQN learns from far fewer episodes because its network generalises between similar states, while the table must learn every cell separately. The design choices matter as much as the method: a slow ε decay prevents DQN from converging within its budget, bins that are too coarse or too fine hurt Q-learning, and a smaller learning-rate floor raises Q-learning to 202.8 ± 17.6 (78%). DQN performs at the level of a hand-written controller, but it sometimes lands without switching off its engines. Our penalty for this raised the result to 243.4 ± 5.7 (87%) and made the failure rarer, but did not remove it.
 
 ---
 
@@ -513,15 +515,15 @@ uv run main.py --agent random --mode eval --render
 
 ### Reproduce the results
 
-Each command below trains one configuration with seeds 0, 1 and 2, evaluates the best checkpoint of each seed on 100 greedy episodes and writes the results to `results/<name>/`.
+Each command below trains one configuration with seeds 0 to 4, evaluates the best checkpoint of each seed on 100 greedy episodes and writes the results to `results/<name>/`.
 
 Main comparison:
 
 ```bash
-uv run experiments.py --agent random --seeds 0 1 2
-uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000
-uv run experiments.py --agent dqn --seeds 0 1 2 --episodes 1000
-uv run heuristic_baseline.py --seeds 0 1 2          # hand-written baseline, final start states
+uv run experiments.py --agent random --seeds 0 1 2 3 4
+uv run experiments.py --agent qlearning --seeds 0 1 2 3 4 --episodes 20000
+uv run experiments.py --agent dqn --seeds 0 1 2 3 4 --episodes 1000
+uv run heuristic_baseline.py --seeds 0 1 2 3 4          # hand-written baseline, final start states
 uv run plot.py --log-x                              # plots/main/
 ```
 
@@ -529,16 +531,16 @@ Ablations (Section 5):
 
 ```bash
 # DQN: ε decay rate
-uv run experiments.py --agent dqn --seeds 0 1 2 --name dqn_eps0.99 --set epsilon_decay=0.99
-uv run experiments.py --agent dqn --seeds 0 1 2 --name dqn_eps0.999 --set epsilon_decay=0.999
+uv run experiments.py --agent dqn --seeds 0 1 2 3 4 --name dqn_eps0.99 --set epsilon_decay=0.99
+uv run experiments.py --agent dqn --seeds 0 1 2 3 4 --name dqn_eps0.999 --set epsilon_decay=0.999
 # DQN: landing penalty
-uv run experiments.py --agent dqn --seeds 0 1 2 --name dqn_penalty --custom-reward
+uv run experiments.py --agent dqn --seeds 0 1 2 3 4 --name dqn_penalty --custom-reward
 # Q-learning: number of bins
-uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000 --name qlearning_coarse --set "bins=(2,2,3,3,3,3)"
-uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000 --name qlearning_fine --set "bins=(6,6,7,7,7,7)"
+uv run experiments.py --agent qlearning --seeds 0 1 2 3 4 --episodes 20000 --name qlearning_coarse --set "bins=(2,2,3,3,3,3)"
+uv run experiments.py --agent qlearning --seeds 0 1 2 3 4 --episodes 20000 --name qlearning_fine --set "bins=(6,6,7,7,7,7)"
 # Improvements from the failure analysis
-uv run experiments.py --agent dqn --seeds 0 1 2 --name dqn_ground --ground-penalty
-uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000 --name qlearning_alpha0.01 --set alpha=0.01
+uv run experiments.py --agent dqn --seeds 0 1 2 3 4 --name dqn_ground --ground-penalty
+uv run experiments.py --agent qlearning --seeds 0 1 2 3 4 --episodes 20000 --name qlearning_alpha0.01 --set alpha=0.01
 ```
 
 Final comparison on unseen start states, with the outcome analysis (Section 6):

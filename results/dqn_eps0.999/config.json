@@ -3,7 +3,9 @@
   "seeds": [
     0,
     1,
-    2
+    2,
+    3,
+    4
   ],
   "episodes": 1000,
   "eval_episodes": 100,
