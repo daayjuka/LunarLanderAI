@@ -45,6 +45,10 @@ The problem is hard for three reasons:
 - **The dynamics are unknown.** The agent never sees the physics model $T$.
 - **Credit assignment is long.** The landing bonus arrives only at the end of an episode of up to 1,000 steps, and a single bad move near the ground (too fast, too tilted) causes a crash.
 
+![The LunarLander-v3 environment](plots/environment.png)
+
+*The environment (Gymnasium 1.4.0). The purple body is the lander with its two legs, the two yellow flags mark the landing pad, the white area is the terrain, and the red dots are particles from the engines.*
+
 ### 1.2 MDP formulation
 
 We model the task as a Markov Decision Process $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$.
@@ -101,9 +105,11 @@ Q^{\ast}(s,a) = \sum_{s'} P(s' \mid s,a)\,\Big[R(s,a,s') + \gamma \max_{a'} Q^{\
 
 without knowing $P$, from sampled transitions $(s, a, r, s')$. Once Q is learned, the policy is $\pi(s) = \arg\max_a Q(s,a)$. We chose Q-values rather than state values $V$ because extracting a policy from $V$ requires a one-step look-ahead with the transition model, which we do not have.
 
-### 2.1 Baseline: random agent
+### 2.1 Baselines: random agent and hand-written heuristic
 
 The random agent samples an action uniformly from $\mathcal{A}$ at every step. It shows what return is obtained without any learning.
+
+As a second reference point we use the **hand-written heuristic** that Gymnasium ships with LunarLander. It computes a target angle and a target height from the lander's position and velocity and fires the engine that reduces the larger error. It does not learn: its rules and constants were designed by a person who knows the task.
 
 ### 2.2 Method A: tabular Q-learning with state discretisation
 
@@ -261,6 +267,8 @@ We chose the hyperparameters by trial and error, starting from common values for
 - We used those results to pick the tuned settings. The **final comparison (Section 6) is therefore measured on a second, separate set of start states** (seed 200,000 + 1000·σ onward) that was never used for training, model selection or tuning.
 - Because the two evaluation sets differ, the same model can score slightly differently in an ablation table and in the final table. For example, DQN gets 229.1 in Section 5 and 227.6 in Section 6.
 
+**Compute.** All experiments ran on a laptop CPU (Intel Core i7-11800H, 16 GB RAM), without a GPU.
+
 **Metrics.**
 
 - **Average return:** mean evaluation return of a seed, then mean ± std of these 3 seed means.
@@ -346,12 +354,13 @@ All numbers below are measured on the final evaluation set, which was never used
 | Method | Training episodes | Eval return | Success rate (≥ 200) | Episodes to converge (MA100 ≥ 200) |
 |---|---|---|---|---|
 | Random | — | −181.7 ± 8.5 | 0.0 ± 0.0% | — |
+| Hand-written heuristic (no learning) | — | 230.8 ± 12.6 | 87.0 ± 4.1% | — |
 | Q-learning | 20,000 | 153.8 ± 17.5 | 58.0 ± 3.6% | 11,412 ± 700 (3/3 seeds) |
 | Q-learning (tuned, $\alpha_{\min}=0.01$) | 20,000 | 212.7 ± 10.7 | 81.7 ± 4.5% | 11,123 ± 775 (3/3 seeds) |
 | DQN | 1,000 | 227.6 ± 10.4 | 81.3 ± 7.3% | 522 ± 18 (3/3 seeds) |
 | **DQN (tuned, ground-engine penalty)** | 1,000 | **242.2 ± 7.0** | **85.7 ± 4.0%** | 530 ± 66 (3/3 seeds) |
 
-*Mean ± std over 3 seeds. Each seed is evaluated for 100 episodes with the greedy policy (ε = 0), using its best training checkpoint.*
+*Mean ± std over 3 seeds. Each seed is evaluated for 100 episodes with the greedy policy (ε = 0), using its best training checkpoint. The two baselines are not trained; they are evaluated on the same start states.*
 
 ![Learning curves](plots/final/learning_curves.png)
 
@@ -369,6 +378,7 @@ All numbers below are measured on the final evaluation set, which was never used
 - **DQN is far more sample-efficient.** It reaches a moving-average return of 200 after about 520 episodes. Tabular Q-learning needs about 11,400 episodes, roughly **22 times more experience**, and with default settings it still ends 74 points lower.
 - **Tuning closes much of the gap for Q-learning.** With a smaller learning-rate floor, tabular Q-learning (212.7) almost reaches default DQN (227.6) in success rate (82% vs. 81%), though with 20 times more training and a lower average return.
 - **The ground-engine penalty helps DQN only a little on unseen start states.** The return rises from 227.6 to 242.2 and the success rate from 81% to 86%. Both differences are smaller than or similar to the spread between seeds (about 7–10 points), so with 3 seeds we cannot call this improvement significant.
+- **DQN reaches the level of the hand-written heuristic.** The heuristic scores 230.8 with 87% success, about the same as default DQN (227.6, 81%) and tuned DQN (242.2, 86%); the differences are within about one standard deviation. DQN gets there from the reward signal alone, without being told any landing rules. Tabular Q-learning stays below the heuristic, even when tuned.
 
 ### 6.2 Why DQN performs better
 
@@ -406,7 +416,10 @@ We replayed every evaluation episode and classified how it ended:
 - **Only 3 seeds per configuration.** With this few seeds the standard deviations are rough estimates, and differences of the order of one standard deviation, such as the effect of the ground-engine penalty, are not conclusive.
 - **Hyperparameters were chosen by trial and error** and varied one at a time, not by a systematic search.
 - **The training budgets of the two methods differ** (20,000 vs. 1,000 episodes). We compare them at the point where each has converged, not at equal experience.
-- **There is no hand-written heuristic baseline.**
+
+### 6.5 Conclusion
+
+We trained agents to land the `LunarLander-v3` spacecraft and compared tabular Q-learning on a discretised state space with a DQN on the raw state. On start states never used for training or tuning, DQN reaches an average return of 227.6 ± 10.4 (81% success) after 1,000 episodes, and default Q-learning reaches 153.8 ± 17.5 (58%) after 20,000, compared with −181.7 ± 8.5 for a random agent. DQN learns from far fewer episodes because its network generalises between similar states, while the table must learn every cell separately. The design choices matter as much as the method: a slow ε decay prevents DQN from converging within its budget, bins that are too coarse or too fine hurt Q-learning, and a smaller learning-rate floor raises Q-learning to 212.7 ± 10.7 (82%). DQN performs at the level of a hand-written controller, but it sometimes lands without switching off its engines. Our penalty for this gave 242.2 ± 7.0 (86%), a small improvement that 3 seeds cannot confirm.
 
 ---
 
@@ -508,6 +521,7 @@ Main comparison:
 uv run experiments.py --agent random --seeds 0 1 2
 uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000
 uv run experiments.py --agent dqn --seeds 0 1 2 --episodes 1000
+uv run heuristic_baseline.py --seeds 0 1 2          # hand-written baseline, final start states
 uv run plot.py --log-x                              # plots/main/
 ```
 
