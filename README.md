@@ -68,12 +68,16 @@ The state is fully observable and there is no opponent.
 The per-step reward is
 
 ```math
-R(s,a,s') = \Phi(s') - \Phi(s) \;-\; 0.3\cdot\mathbb{1}[a = 2] \;-\; 0.03\cdot\mathbb{1}[a \in \{1,3\}] \;+\; R_{\text{end}}(s'),
+R(s,a,s') = \begin{cases}
+-100 & \text{if the lander crashes or leaves the screen,} \\
++100 & \text{if it comes to rest,} \\
+\Phi(s') - \Phi(s) - 0.3\cdot\mathbb{1}[a = 2] - 0.03\cdot\mathbb{1}[a \in \{1,3\}] & \text{otherwise.}
+\end{cases}
 ```
 
-where $R_{\text{end}} = -100$ if the lander crashes or leaves the screen, $+100$ if it comes to rest, and $0$ otherwise.
+On the terminal step, the ±100 replaces the shaping reward; it is not added to it.
 
-The first term rewards moving closer to the pad, slowing down, staying upright and touching the ground with the legs. It is itself a potential-based shaping term. The next two terms are the fuel costs of the main and side engines.
+On all other steps, the first term rewards moving closer to the pad, slowing down, staying upright and touching the ground with the legs. It is itself a potential-based shaping term. The next two terms are the fuel costs of the main and side engines.
 
 **Objective.** The agent maximises the expected discounted return
 
@@ -428,7 +432,29 @@ https://github.com/user-attachments/assets/e138d8a7-4177-4557-b56b-bc7e02ae2a7c
 
 https://github.com/user-attachments/assets/5fdf3060-3e29-4d8c-9f6d-3672c12cb875
 
-**Failure and fix.** Both clips use the same start state.
+**Learning progress of tabular Q-learning (tuned, $\alpha_{\min} = 0.01$): early, middle and final.** These clips use the same start state as the DQN clips above.
+
+| Stage | Training | Return | What happens |
+|---|---|---|---|
+| Early | 2,000 episodes | −45 | It descends towards the pad but drifts to the right and crashes on the slope next to it. |
+| Middle | 10,000 episodes | 269 | A clean, upright landing between the flags. |
+| Final | 20,000 episodes | 223 | It lands and comes to rest, but at the right edge of the pad and slightly tilted. |
+
+On this start state the middle agent scores higher than the final one. A single episode is not a measure of quality: Q-learning's training curve keeps fluctuating after about 10,000 episodes, and the evaluation in Section 6 uses the best checkpoint of each seed, not the last one.
+
+**Q-learning, early (2,000 episodes):**
+
+[videos/qlearning_early.mp4](videos/qlearning_early.mp4)
+
+**Q-learning, middle (10,000 episodes):**
+
+[videos/qlearning_middle.mp4](videos/qlearning_middle.mp4)
+
+**Q-learning, final (20,000 episodes):**
+
+[videos/qlearning_final.mp4](videos/qlearning_final.mp4)
+
+**Failure and fix (DQN).** Both clips use the same start state.
 
 | Clip | Agent | Return | What happens |
 |---|---|---|---|
@@ -463,7 +489,7 @@ uv sync
 ### Train and watch a single agent
 
 ```bash
-uv run main.py --agent qlearning --mode train      # saves model/qlearning.npy
+uv run main.py --agent qlearning --mode train --episodes 20000   # saves model/qlearning.npy
 uv run main.py --agent qlearning --mode eval --render
 uv run main.py --agent dqn --mode train            # saves model/dqn.pt
 uv run main.py --agent dqn --mode eval --render
@@ -502,8 +528,8 @@ uv run experiments.py --agent qlearning --seeds 0 1 2 --episodes 20000 --name ql
 Final comparison on unseen start states, with the outcome analysis (Section 6):
 
 ```bash
-uv run analyze_failures.py --fresh --runs random qlearning qlearning_alpha0.01 dqn dqn_ground --prefix final
-uv run plot.py --fresh --log-x --runs random qlearning qlearning_alpha0.01 dqn dqn_ground --prefix final
+uv run analyze_failures.py --fresh --runs random qlearning qlearning_alpha0.01 dqn dqn_ground --prefix final --labels qlearning_alpha0.01="Q-learning (tuned)" dqn="DQN" dqn_ground="DQN (tuned)"
+uv run plot.py --fresh --log-x --runs random qlearning qlearning_alpha0.01 dqn dqn_ground --prefix final --labels qlearning_alpha0.01="Q-learning (tuned)" dqn="DQN" dqn_ground="DQN (tuned)"
 ```
 
 `analyze_failures.py` replays the saved models, so it must be run on the machine where the experiments were trained. The trained models are not stored in the repository. The raw results (`results/*/seed*.npz`) and all figures (`plots/`) are included.
@@ -513,7 +539,12 @@ uv run plot.py --fresh --log-x --runs random qlearning qlearning_alpha0.01 dqn d
 ```bash
 uv run main.py --agent dqn --mode train --episodes 1000 --seed 0 --checkpoints --model dqn_video.pt
 uv run record_video.py --model dqn_video_early.pt --seed 1001     # also _middle.pt and _final.pt
+
+uv run main.py --agent qlearning --mode train --episodes 20000 --seed 0 --checkpoints --model qlearning_video.npy
+uv run record_video.py --agent qlearning --model qlearning_video_early.npy --seed 1001     # also _middle.npy and _final.npy
 ```
+
+The Q-learning clips above were recorded with $\alpha_{\min} = 0.01$. `main.py` uses the default of 0.05, so to reproduce them change the default `alpha` in `agents/qlearning_agent.py` to 0.01 first.
 
 ---
 
