@@ -444,15 +444,15 @@ On this start state the middle agent scores higher than the final one. A single 
 
 **Q-learning, early (2,000 episodes):**
 
-[videos/qlearning_early.mp4](videos/qlearning_early.mp4)
+https://github.com/user-attachments/assets/48d5b9dc-e2e0-41c6-bbd6-7b83a60958f7
 
 **Q-learning, middle (10,000 episodes):**
 
-[videos/qlearning_middle.mp4](videos/qlearning_middle.mp4)
+https://github.com/user-attachments/assets/351c4fdf-69f9-4682-8855-314ab857879b
 
 **Q-learning, final (20,000 episodes):**
 
-[videos/qlearning_final.mp4](videos/qlearning_final.mp4)
+https://github.com/user-attachments/assets/a4d28c89-d09e-4ffd-a33d-99c760dd9eef
 
 **Failure and fix (DQN).** Both clips use the same start state.
 
